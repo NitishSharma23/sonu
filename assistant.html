@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sonu</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#0b0f17">
+<style>
+  :root { --bg:#0b0f17; --panel:#121826; --line:#222b3d; --text:#e7ecf5; --muted:#8b95a9; --accent:#4f7cff; --ok:#2fbf87; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); font:15px/1.45 Inter, "Segoe UI", Ubuntu, system-ui, sans-serif; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:16px 24px; border-bottom:1px solid var(--line); }
+  h1 { margin:0; font-size:20px; letter-spacing:4px; }
+  h1 small { display:block; font-size:12px; letter-spacing:0; font-weight:400; color:var(--muted); }
+  .tools { display:flex; gap:8px; flex-wrap:wrap; }
+  main { max-width:1180px; margin:0 auto; padding:20px; display:grid; gap:16px; grid-template-columns:320px 1fr 340px; align-items:start; }
+  @media (max-width:1100px) { main { grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px; }
+  .hero { text-align:center; }
+  #clock { font-size:52px; font-weight:300; margin:0; font-variant-numeric:tabular-nums; }
+  #date, #status { color:var(--muted); }
+  #orb { width:170px; height:170px; margin:28px auto 20px; display:block; border-radius:50%; cursor:pointer; color:var(--text); font:600 17px inherit; font-family:inherit;
+         background:#171f31; border:2px solid var(--line); transition:border-color .2s, box-shadow .2s; }
+  #orb:hover { border-color:var(--accent); }
+  #orb.on { border-color:var(--accent); animation:pulse 2s infinite; }
+  #orb.awake { border-color:var(--ok); background:#13291f; }
+  @keyframes pulse { 0% { box-shadow:0 0 0 0 #4f7cff66; } 100% { box-shadow:0 0 0 22px #4f7cff00; } }
+  h2 { font-size:11px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); margin:0 0 10px; }
+  .row { display:grid; grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:8px; margin-bottom:20px; }
+  .row:last-child { margin-bottom:0; }
+  .row.cmdline { display:flex; }
+  button.chip, label.chip { padding:11px 10px; font:inherit; font-size:14px; text-align:center; cursor:pointer; color:inherit;
+         background:#171f31; border:1px solid var(--line); border-radius:9px; }
+  button.chip:hover, label.chip:hover { border-color:var(--accent); }
+  button.chip.active { background:#1b2a52; border-color:var(--accent); }
+  #send { background:var(--accent); border-color:var(--accent); color:#fff; min-width:90px; }
+  #cmd { flex:1; min-width:0; padding:11px 14px; font:inherit; color:inherit; background:var(--bg); border:1px solid var(--line); border-radius:9px; }
+  #cmd:focus { outline:none; border-color:var(--accent); }
+  #log { height:460px; overflow-y:auto; font-size:14px; }
+  #log p { margin:0 0 8px; padding:9px 12px; border-radius:10px; background:#171f31; }
+  #log p.me { background:#1b2a52; margin-left:36px; }
+  #log:empty::after { content:"Your conversation will appear here."; color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>SONU<small>Home Assistant</small></h1>
+  <div class="tools">
+    <button class="chip" id="spotify">Connect Spotify</button>
+    <button class="chip" id="ai">Connect AI</button>
+    <label class="chip">My Music<input type="file" id="files" accept="audio/*" multiple hidden></label>
+  </div>
+</header>
+<main>
+  <section class="card hero">
+    <p id="clock"></p>
+    <div id="date"></div>
+    <button id="orb">Start</button>
+    <div id="status">Press Start, then say "Sonu"</div>
+  </section>
+
+  <section class="card">
+    <h2>Command</h2>
+    <div class="row cmdline"><input id="cmd" placeholder="Type a command, e.g. play Kesariya"><button class="chip" id="send">Send</button></div>
+    <h2>Routines &amp; Information</h2>
+    <div class="row">
+      <button class="chip" data-cmd="good morning">Good Morning</button>
+      <button class="chip" data-cmd="good night">Good Night</button>
+      <button class="chip" data-cmd="time batao">Time</button>
+      <button class="chip" data-cmd="aaj ka mausam">Weather</button>
+      <button class="chip" data-cmd="khabar sunao">News</button>
+      <button class="chip" data-cmd="shopping list sunao">Shopping List</button>
+    </div>
+    <h2>Media</h2>
+    <div class="row">
+      <button class="chip" data-cmd="next">Next</button>
+      <button class="chip" data-cmd="band karo">Stop</button>
+      <button class="chip" data-cmd="volume kam">Volume −</button>
+      <button class="chip" data-cmd="volume badhao">Volume +</button>
+      <button class="chip" data-cmd="radio chalao">Radio</button>
+    </div>
+    <h2>Timers &amp; Announcements</h2>
+    <div class="row">
+      <button class="chip" data-cmd="1 minute timer">1 min Timer</button>
+      <button class="chip" data-cmd="alarm band">Clear Alarms</button>
+      <button class="chip" data-cmd="announcement">Announce</button>
+    </div>
+    <h2>Light</h2>
+    <div class="row">
+      <button class="chip" data-cmd="light on">Light On</button>
+      <button class="chip" data-cmd="light off">Light Off</button>
+      <button class="chip" data-cmd="light dim">Dim</button>
+      <button class="chip" data-cmd="light full">Bright</button>
+    </div>
+    <h2>Output Room</h2>
+    <div class="row">
+      <button class="chip" data-pan="-1">Hall</button>
+      <button class="chip" data-pan="1">Kitchen</button>
+      <button class="chip active" data-pan="0">All Rooms</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Activity</h2>
+    <div id="log"></div>
+  </section>
+</main>
+
+<script src="voice.js"></script>
+<script>
+const WAKE = /\b(sonu|sonoo|soonu)\b/;
+const CLIENT_ID = "e52d73629513405fae158ebabc285f15";
+const REDIRECT = location.origin + location.pathname;
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const $ = id => document.getElementById(id);
+
+let ctx, panner, rec, songs = [], current = 0, busy = false, on = false, awakeUntil = 0, source = "local";
+const music = new Audio();
+const speaker = new Audio();
+const radio = new Audio(); // seedha bajta hai, Web Audio se nahi (bahari stream)
+
+function log(text, who) {
+  const p = document.createElement("p");
+  p.textContent = text;
+  if (who) p.className = who;
+  $("log").append(p);
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
+/* ---------- Audio ---------- */
+async function setupAudio() {
+  if (!ctx) {
+    ctx = new AudioContext();
+    panner = ctx.createStereoPanner();
+    panner.connect(ctx.destination);
+    ctx.createMediaElementSource(music).connect(panner);
+    ctx.createMediaElementSource(speaker).connect(panner);
+  }
+  await ctx.resume();
+}
+
+function beep(times = 1) {
+  for (let i = 0; i < times; i++) {
+    const tone = ctx.createOscillator();
+    tone.connect(panner);
+    tone.frequency.value = 880;
+    tone.start(ctx.currentTime + i * 0.3);
+    tone.stop(ctx.currentTime + i * 0.3 + 0.15);
+  }
+}
+
+function setRoom(pan) {
+  if (panner) panner.pan.value = pan;
+  document.querySelectorAll("[data-pan]").forEach(b => b.classList.toggle("active", Number(b.dataset.pan) === pan));
+}
+
+function indianVoice() {
+  const voices = speechSynthesis.getVoices();
+  return voices.find(v => /hi[-_]IN/i.test(v.lang)) || voices.find(v => /en[-_]IN/i.test(v.lang));
+}
+speechSynthesis.getVoices();
+
+// parts: voice.js ke tukde (ladke ki awaaz). Koi tukda na ho to browser ki awaaz.
+function say(text, parts = [text], done) {
+  log(text);
+  busy = true;
+  rec?.abort();
+  const finish = () => { busy = false; done?.(); listen(); };
+  const browserVoice = () => {
+    const u = new SpeechSynthesisUtterance(text);
+    const voice = indianVoice();
+    if (voice) u.voice = voice;
+    u.lang = voice ? voice.lang : "hi-IN";
+    u.pitch = 0.6;
+    u.onend = u.onerror = finish;
+    speechSynthesis.speak(u);
+  };
+  if (typeof VOICE === "undefined" || !parts.every(k => VOICE[k])) {
+    // laptop wala sonu_server.py kisi bhi text ko usi awaaz mein bana deta hai
+    fetch("tts?text=" + encodeURIComponent(text), { signal: AbortSignal.timeout(20000) })
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+      .then(blob => {
+        speaker.onended = finish;
+        speaker.src = URL.createObjectURL(blob);
+        return speaker.play();
+      })
+      .catch(browserVoice);
+    return;
+  }
+  let i = 0;
+  const playNext = () => {
+    if (i === parts.length) return finish();
+    speaker.src = VOICE[parts[i++]];
+    speaker.play().catch(finish);
+  };
+  speaker.onended = playNext;
+  playNext();
+}
+
+/* ---------- Spotify ---------- */
+const spGet = k => localStorage.getItem("sp_" + k);
+const spSet = (k, v) => localStorage.setItem("sp_" + k, v);
+const b64 = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+async function spToken(params) {
+  const r = await fetch("https://accounts.spotify.com/api/token", {
+    method: "POST", body: new URLSearchParams({ client_id: CLIENT_ID, ...params })
+  });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error_description || d.error);
+  spSet("access", d.access_token);
+  spSet("expires", Date.now() + (d.expires_in - 60) * 1000);
+  if (d.refresh_token) spSet("refresh", d.refresh_token);
+}
+
+async function spLogin() {
+  const verifier = b64(crypto.getRandomValues(new Uint8Array(48)));
+  spSet("verifier", verifier);
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  location.href = "https://accounts.spotify.com/authorize?" + new URLSearchParams({
+    client_id: CLIENT_ID, response_type: "code", redirect_uri: REDIRECT,
+    scope: "user-read-playback-state user-modify-playback-state",
+    code_challenge_method: "S256", code_challenge: b64(new Uint8Array(hash))
+  });
+}
+
+async function spApi(method, path, body) {
+  if (Date.now() > Number(spGet("expires"))) {
+    await spToken({ grant_type: "refresh_token", refresh_token: spGet("refresh") });
+  }
+  const r = await fetch("https://api.spotify.com/v1" + path, {
+    method, body: body && JSON.stringify(body),
+    headers: { Authorization: "Bearer " + spGet("access") }
+  });
+  const text = await r.text();
+  if (!r.ok) throw new Error(r.status + " " + text);
+  try { return JSON.parse(text); } catch (e) { return null; }
+}
+
+async function spDevice() {
+  const find = async () => {
+    const list = (await spApi("GET", "/me/player/devices")).devices.filter(x => !x.is_restricted);
+    // laptop/tablet ka Spotify app pehle, web player nahi
+    const apps = list.filter(x => !/web player/i.test(x.name));
+    // jis device pe Sonu khula hai usi ka Spotify pehle (tablet pe tablet, laptop pe laptop)
+    const tablet = /Android/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1;
+    const own = apps.filter(x => tablet ? /tablet|smartphone/i.test(x.type) : x.type === "Computer");
+    return own.find(x => x.is_active) || own[0] || apps.find(x => x.is_active) || apps[0];
+  };
+  const d = await find();
+  if (!d) throw Object.assign(new Error("No Spotify device"), { noDevice: true });
+  log("Device: " + d.name);
+  return d;
+}
+
+// Spotify ko device na dikhe to sonu_server laptop ke Spotify app ko seedha chalata hai
+async function spLocal(action, value = "") {
+  const r = await fetch(`spotify?do=${action}&value=${encodeURIComponent(value)}`, { headers: { "X-Sonu": "1" }, signal: AbortSignal.timeout(45000) });
+  const text = await r.text();
+  if (!r.ok) throw new Error(r.status === 404 ? "Restart the Sonu server: bash ~/alexa/setup-voice.sh" : text);
+  log("Spotify app: " + text);
+}
+
+async function onDevice(run, action, value) {
+  let d;
+  try { d = await spDevice(); }
+  catch (e) { if (e.noDevice) return spLocal(action, value); throw e; }
+  return run(d);
+}
+
+const spControl = (method, action) =>
+  onDevice(d => spApi(method, "/me/player/" + action + "?device_id=" + d.id), action);
+
+async function spPlay(song) {
+  let body;
+  if (song) {
+    const found = await spApi("GET", "/search?type=track&limit=1&q=" + encodeURIComponent(song));
+    const track = found.tracks.items[0];
+    if (!track) throw new Error("Song not found: " + song);
+    body = { uris: [track.uri] };
+    log("Spotify: " + track.name);
+  }
+  await onDevice(d => spApi("PUT", "/me/player/play?device_id=" + d.id, body), "play", body?.uris[0]);
+}
+
+const spVolume = step => onDevice(d => {
+  const level = Math.min(100, Math.max(0, d.volume_percent + step));
+  return spApi("PUT", "/me/player/volume?volume_percent=" + level + "&device_id=" + d.id);
+}, "volume", step);
+
+const spRun = job => job.catch(e => log("Spotify error: " + e.message));
+
+/* ---------- Alarm aur reminder ---------- */
+let alarms = [], ringing = null;
+try { alarms = JSON.parse(localStorage.getItem("alarms")) || []; } catch (e) {}
+const saveAlarms = () => localStorage.setItem("alarms", JSON.stringify(alarms));
+const timeText = at => new Date(at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+function parseWhen(text, now = new Date()) {
+  const rel = text.match(/(\d+)\s*(seconds?|minutes?|mins?|ghante|ghanta|hours?)\s*(baad|bad|mein|me)\b/);
+  if (rel) {
+    const unit = /^s/.test(rel[2]) ? 1000 : /^m/.test(rel[2]) ? 60000 : 3600000;
+    return { at: now.getTime() + rel[1] * unit, used: rel[0] };
+  }
+  const m = text.match(/(\d{1,2})(?:[:. ](\d{2}))?\s*(a\.?m\b\.?|p\.?m\b\.?|baje|bje)/) || text.match(/(\d{1,2}):(\d{2})/);
+  if (!m) return null;
+  let hour = Number(m[1]);
+  const minute = Number(m[2] || 0);
+  if (hour > 23 || minute > 59) return null;
+  const suffix = m[3] || "";
+  const night = /raat|night/.test(text);
+  const am = /^a/.test(suffix) || /subah|savere|morning/.test(text) || (night && (hour < 5 || hour === 12));
+  const pm = !am && (/^p/.test(suffix) || night || /shaam|sham|dopahar|evening|afternoon/.test(text));
+  const hours = am ? [hour % 12] : pm ? [hour % 12 + 12] : hour >= 1 && hour <= 12 ? [hour % 12, hour % 12 + 12] : [hour];
+  const tomorrow = /\b(kal|tomorrow)\b/.test(text);
+  const times = [];
+  for (const day of tomorrow ? [1] : [0, 1])
+    for (const h of hours) times.push(new Date(now.getFullYear(), now.getMonth(), now.getDate() + day, h, minute).getTime());
+  return { at: Math.min(...times.filter(t => t > now.getTime())), used: m[0] };
+}
+
+function setAlarm(text) {
+  const reminder = /remind|yaad/.test(text);
+  if (/band|stop|hata|cancel|delete/.test(text)) {
+    if (ringing) return stopRinging();
+    alarms = [];
+    saveAlarms();
+    return say("सारे अलार्म और रिमाइंडर हटा दिए");
+  }
+  const when = parseWhen(text);
+  if (!when) return say(reminder ? "कितने बजे याद दिलाना है? जैसे, आठ बजे दवाई का रिमाइंडर" : "कितने बजे का अलार्म? जैसे, सुबह 6 बजे का अलार्म");
+  const note = !reminder ? "" : text.replace(when.used, " ")
+    .replace(/\b(reminder|remind|yaad|dilana|dilao|dila|dena|lagao|laga|lagado|set|karo|kar|do|mujhe|ka|ki|ke|liye|subah|savere|shaam|sham|raat|dopahar|kal|aaj|tomorrow|morning|evening|night)\b/g, " ")
+    .replace(/\s+/g, " ").trim();
+  alarms.push({ at: when.at, reminder, note });
+  saveAlarms();
+  log((reminder ? "Reminder" : "Alarm") + " set: " + timeText(when.at) + (note ? " (" + note + ")" : ""));
+  beep();
+}
+
+function stopRinging() {
+  clearInterval(ringing);
+  ringing = null;
+}
+
+function ring(a) {
+  stopRinging();
+  stopAll();
+  log((a.reminder ? "⏰ Reminder: " + a.note : "⏰ Alarm!") + ' (say "Sonu stop" to silence)');
+  let count = 0;
+  const once = () => { if (++count > 20) return stopRinging(); beep(3); };
+  once();
+  ringing = setInterval(once, 3000);
+  if (a.reminder) say("नीतीश सर, याद दिला रहा हूँ। " + a.note);
+}
+
+function checkAlarms() {
+  if (!ctx) return;
+  const now = Date.now();
+  const due = alarms.filter(a => a.at <= now);
+  if (!due.length) return;
+  alarms = alarms.filter(a => a.at > now);
+  saveAlarms();
+  due.forEach(a => now - a.at < 300000 ? ring(a) : log("Missed: " + timeText(a.at) + " " + a.note));
+}
+setInterval(checkAlarms, 1000);
+
+/* ---------- AI (Gemini free tier) ---------- */
+const AI_MODEL = "gemini-3.5-flash-lite";
+const aiKey = () => localStorage.getItem("ai_key");
+
+async function askAI(question) {
+  busy = true;
+  rec?.abort();
+  log("Thinking...");
+  try {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": aiKey() },
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: "Tum Sonu ho, Nitish sir ke ghar ke voice assistant. Jawab Hindi (Devanagari) mein, zyada se zyada 2 chhote vaakya, bina markdown ya emoji. Pakka na pata ho to saaf kaho." }] },
+        contents: [{ parts: [{ text: question }] }]
+      }),
+      signal: AbortSignal.timeout(15000)
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(r.status === 429 ? "Free limit reached. Please try again later." : d.error?.message || r.status);
+    const answer = d.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("").trim();
+    if (!answer) throw new Error("No answer received");
+    say(answer);
+  } catch (e) {
+    log("AI error: " + e.message);
+    busy = false;
+    listen();
+  }
+}
+
+function showAI() {
+  $("ai").textContent = aiKey() ? "AI connected" : "Connect AI";
+  $("ai").classList.toggle("active", !!aiKey());
+}
+
+/* ---------- Mausam (Open-Meteo, bina key) ---------- */
+const WEATHER = /mausam|weather|baarish|barish|temperature|taapman|tapman/;
+
+async function weather(text, done) {
+  busy = true;
+  rec?.abort();
+  const named = text.match(/([a-z]+)\s+(?:ka|ke|mein|me|main)\s+(?:mausam|weather|baarish|barish|temperature|taapman|tapman)/) || text.match(/weather (?:in|of) ([a-z]+)/);
+  const asked = named && !/^(aaj|kal|abhi|ghar|yahan|bahar)$/.test(named[1]) ? named[1] : "";
+  const city = asked || localStorage.getItem("city");
+  if (!city) return say("कौन से शहर का? जैसे बोलिए, सोनू, लखनऊ का मौसम", undefined, done);
+  try {
+    const get = async url => {
+      const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    };
+    const place = (await get("https://geocoding-api.open-meteo.com/v1/search?count=1&language=hi&name=" + encodeURIComponent(city))).results?.[0];
+    if (!place) return say("यह शहर नहीं मिला", undefined, done);
+    if (!localStorage.getItem("city") || /ghar|mera sheher|mera shahar/.test(text)) localStorage.setItem("city", city);
+    const w = await get(`https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}` +
+      "&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=2");
+    const day = /\b(kal|tomorrow)\b/.test(text) ? 1 : 0;
+    const sky = c => c === 0 ? "आसमान साफ़" : c <= 3 ? "हल्के बादल" : c <= 48 ? "कोहरा" : c <= 67 ? "बारिश" : c <= 77 ? "बर्फ़" : c <= 82 ? "तेज़ बौछारें" : "आँधी तूफ़ान";
+    const d = w.daily, n = Math.round;
+    let answer = `${day ? "कल" : "आज"} ${place.name} में ${sky(d.weather_code[day])}। ज़्यादा से ज़्यादा ${n(d.temperature_2m_max[day])} और कम से कम ${n(d.temperature_2m_min[day])} डिग्री। बारिश की संभावना ${d.precipitation_probability_max[day]} प्रतिशत।`;
+    if (!day) answer = `अभी ${n(w.current.temperature_2m)} डिग्री है। ` + answer;
+    say(answer, undefined, done);
+  } catch (e) {
+    log("Weather error: " + e.message);
+    busy = false;
+    done ? done() : listen();
+  }
+}
+
+/* ---------- "Sonu" sunte hi gaana dheema ---------- */
+const DUCK = 15;
+let ducked = null, duckTimer, duckQueue = Promise.resolve();
+const spSetVolume = (level, id) => spApi("PUT", "/me/player/volume?volume_percent=" + level + "&device_id=" + id);
+
+function duck() {
+  clearTimeout(duckTimer);
+  duckTimer = setTimeout(unduck, 10000);
+  duckQueue = duckQueue.then(async () => {
+    if (ducked) return;
+    const player = source === "radio" ? radio : music;
+    if (source !== "spotify" && !player.paused) {
+      ducked = { local: player.volume, player };
+      player.volume = Math.min(player.volume, DUCK / 100);
+    } else if (source === "spotify" && spGet("refresh")) {
+      const now = await spApi("GET", "/me/player");
+      if (!now?.is_playing || now.device.volume_percent <= DUCK) return;
+      ducked = { spotify: now.device.volume_percent, id: now.device.id };
+      await spSetVolume(DUCK, ducked.id);
+    }
+  }).catch(e => log("Volume error: " + e.message));
+}
+
+// step: awaaz kam/zyada bolne par purane volume mein jodna
+function unduck(step = 0) {
+  clearTimeout(duckTimer);
+  duckQueue = duckQueue.then(async () => {
+    const d = ducked;
+    ducked = null;
+    const player = source === "radio" ? radio : music;
+    if (!d) return step && (source === "spotify" ? spVolume(step) : void (player.volume = Math.min(1, Math.max(0, player.volume + step / 100))));
+    if ("local" in d) d.player.volume = Math.min(1, Math.max(0, d.local + step / 100));
+    else await spSetVolume(Math.min(100, Math.max(0, d.spotify + step)), d.id);
+  }).catch(e => log("Volume error: " + e.message));
+}
+
+/* ---------- List, khabar, radio, hisaab, routine ---------- */
+function list(text) {
+  const todo = /\b(kaam|to ?do)\b/.test(text);
+  const key = todo ? "todo" : "shopping", name = todo ? "काम की लिस्ट" : "सामान की लिस्ट";
+  let items = [];
+  try { items = JSON.parse(localStorage.getItem(key)) || []; } catch (e) {}
+  const item = text.replace(/\b(shopping|to ?do|kaam|saa?man|list|lisht|mein|me|main|se|ki|ka|ko|add|jodo|jod|daalo|daal|dalo|likho|likh|hatao|hata|remove|delete|saaf|clear|karo|kar|do|de|sunao|suna|batao|bata|dikhao|kya|hai|meri|mera)\b/g, " ")
+    .replace(/\s+/g, " ").trim();
+  const save = () => localStorage.setItem(key, JSON.stringify(items));
+  if (/saaf|clear/.test(text)) { items = []; save(); return say(name + " खाली कर दी"); }
+  if (/hata|remove|delete/.test(text)) {
+    const left = items.filter(x => !item || !x.includes(item));
+    if (!item || left.length === items.length) return say("यह लिस्ट में नहीं मिला");
+    items = left; save(); return say("हटा दिया: " + item);
+  }
+  if (item && /\b(add|jodo|jod|daalo|daal|dalo|likho|likh)\b/.test(text)) { items.push(item); save(); return say("जोड़ दिया: " + item); }
+  say(items.length ? name + " में है: " + items.join(", ") : name + " खाली है");
+}
+
+async function news(done) {
+  busy = true;
+  rec?.abort();
+  try {
+    const r = await fetch("news", { signal: AbortSignal.timeout(12000) });
+    if (!r.ok) throw new Error("sonu_server chalu nahi hai (setup-voice.sh chalao)");
+    say("आज की खबरें। " + (await r.json()).join("। "), undefined, done);
+  } catch (e) {
+    log("News error: " + e.message);
+    busy = false;
+    done ? done() : listen();
+  }
+}
+
+async function playRadio(text) {
+  const name = text.replace(/\b(radio|fm|chala|chalao|bajao|play|lagao|laga|karo|do|on|par|pe)\b/g, " ").replace(/\s+/g, " ").trim();
+  try {
+    const q = new URLSearchParams({ countrycode: "IN", order: "clickcount", reverse: "true", hidebroken: "true", is_https: "true", limit: "1" });
+    if (name) q.set("name", name); else q.set("language", "hindi");
+    const r = await fetch("https://de1.api.radio-browser.info/json/stations/search?" + q, { signal: AbortSignal.timeout(10000) });
+    const station = (await r.json())[0];
+    if (!station) return say("यह रेडियो स्टेशन नहीं मिला");
+    stopAll();
+    source = "radio";
+    radio.src = station.url_resolved;
+    await radio.play();
+    log("Radio: " + station.name);
+  } catch (e) {
+    log("Radio error: " + e.message);
+  }
+}
+
+const SUM = /(\d+(?:\.\d+)?)\s*(plus|\+|jod|minus|-|ghata|into|times|guna|multiply by|multiplied by|x|\*|divided by|divide by|bata|\/|ka|of)\s*(\d+(?:\.\d+)?)(\s*(?:percent|%|pratishat))?/;
+function calculate(m) {
+  const a = Number(m[1]), op = m[2], b = Number(m[3]);
+  let result;
+  if (op === "ka" || op === "of") result = a * b / 100; // "200 ka 10 percent"
+  else if (/plus|\+|jod/.test(op)) result = a + b;
+  else if (/minus|-|ghata/.test(op)) result = a - b;
+  else if (/divi|bata|\//.test(op)) { if (!b) return say("शून्य से भाग नहीं होता"); result = a / b; }
+  else result = a * b;
+  say("जवाब है " + Math.round(result * 100) / 100);
+}
+
+const JOKES = ["टीचर: होमवर्क कहाँ है? बच्चा: सर, वर्क होम पर ही रह गया।",
+  "पापा: रिज़ल्ट कैसा रहा? बेटा: पापा, नंबर नहीं, मेहनत देखिए। पापा: वही तो ढूँढ रहा हूँ।",
+  "डॉक्टर: रोज़ सुबह टहला करो। मरीज़: सुबह तो मैं सोता हूँ। डॉक्टर: तो सपने में ही टहल लो।"];
+
+function goodMorning() {
+  say("गुड मॉर्निंग नीतीश सर", undefined, () => {
+    const now = new Date();
+    const hour = `${now.getHours() % 12 || 12} बजकर`, minute = `${now.getMinutes()} मिनट`;
+    say(`अभी समय है ${hour} ${minute}`, ["अभी समय है", hour, minute], () => {
+      const next = () => news();
+      localStorage.getItem("city") ? weather("aaj ka mausam", next) : next();
+    });
+  });
+}
+
+/* ---------- Bulb (sonu_server.py ke zariye) ---------- */
+const BULB = /\b(bulb|light|lights|batti|bati)\b/;
+
+async function bulb(text) {
+  const percent = text.match(/(\d+)\s*(percent|%|pratishat)/);
+  const colours = { red: /\b(red|laal|lal)\b/, green: /\b(green|hara|hari)\b/, blue: /\b(blue|neela|neeli|nila)\b/, yellow: /\b(yellow|peela|peeli|pila)\b/, pink: /\b(pink|gulabi)\b/, warm: /\bwarm\b/, white: /\b(white|safed)\b/ };
+  const colour = Object.keys(colours).find(c => colours[c].test(text));
+  let action, value = 100;
+  if (/\b(off|band|bandh|bujha|bujhao|bujha do)\b/.test(text)) action = "off";
+  else if (percent) { action = "brightness"; value = Number(percent[1]); }
+  else if (/dim|dheem|\bkam\b/.test(text)) { action = "brightness"; value = 20; }
+  else if (/bright|\btez\b|full|badha/.test(text)) action = "brightness";
+  else if (colour) action = colour;
+  else if (/\b(on|chalu|jala|jalao|jalado|chala|chalao)\b/.test(text)) action = "on";
+  else return say("बल्ब के साथ क्या करना है?");
+  try {
+    const r = await fetch(`bulb?do=${action}&value=${value}`, { headers: { "X-Sonu": "1" }, signal: AbortSignal.timeout(30000) });
+    if (!r.ok) throw new Error(await r.text());
+    log("Light: " + action + (action === "brightness" ? " " + value + "%" : ""));
+    beep();
+  } catch (e) {
+    log("Light error: " + e.message);
+  }
+}
+
+/* ---------- Kaam ---------- */
+function playLocal() {
+  if (!songs.length) return say("पहले गाने चुनिए, या स्पॉटिफ़ाई जोड़िए");
+  source = "local";
+  music.src = URL.createObjectURL(songs[current]);
+  music.play();
+  log("Playing: " + songs[current].name);
+}
+
+function stopAll() {
+  music.pause();
+  radio.pause();
+  if (source === "spotify") spRun(spControl("PUT", "pause"));
+}
+
+async function announce() {
+  busy = true;
+  rec?.abort();
+  stopAll();
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (e) {
+    busy = false;
+    return say("माइक नहीं मिला");
+  }
+  const recorder = new MediaRecorder(stream);
+  const chunks = [];
+  recorder.ondataavailable = e => chunks.push(e.data);
+  recorder.onstop = () => {
+    stream.getTracks().forEach(t => t.stop());
+    const voice = new Audio(URL.createObjectURL(new Blob(chunks, { type: recorder.mimeType })));
+    ctx.createMediaElementSource(voice).connect(panner);
+    voice.onended = () => { busy = false; listen(); };
+    voice.play();
+  };
+  log("Speak now. Recording for 5 seconds...");
+  beep();
+  setTimeout(() => { recorder.start(); setTimeout(() => recorder.stop(), 5000); }, 250);
+}
+
+function handle(text) {
+  if (!WAKE.test(text) && Date.now() > awakeUntil) return;
+  awakeUntil = 0;
+  $("orb").classList.remove("awake");
+  // gaane ke bol "Sonu" se pehle aa jaayein to unhe chhod do
+  if (WAKE.test(text)) text = text.slice(text.search(WAKE));
+  log(text, "me");
+  text = text.replace(WAKE, " ").trim();
+
+  let room = null;
+  if (/kitchen/.test(text)) room = 1;
+  else if (/\b(hall|haal)\b/.test(text)) room = -1;
+  else if (/\bsab\b|everywhere/.test(text)) room = 0;
+  if (room !== null) setRoom(room);
+
+  const timer = text.match(/(\d+)\s*(second|minute|min)/);
+  const linked = spGet("refresh");
+
+  if (ringing && /\b(stop|band|ruko)\b/.test(text)) { stopRinging(); beep(); }
+  else if (/alarm|remind|yaad dila/.test(text)) setAlarm(text);
+  else if (BULB.test(text) && !/gaana|gana|song|radio/.test(text)) bulb(text);
+  else if (/\blist\b|saa?man/.test(text)) list(text);
+  else if (/good ?morning|suprabhat/.test(text)) goodMorning();
+  else if (/good ?night|shubh ratri/.test(text)) {
+    stopAll();
+    say("शुभ रात्रि नीतीश सर। " + (alarms.length ? "अलार्म लगा हुआ है।" : "कोई अलार्म नहीं लगा है।"));
+  }
+  else if (/khabar|\bnews\b|samachar/.test(text)) news();
+  else if (/radio/.test(text) && !/\b(stop|band|ruko)\b/.test(text)) playRadio(text);
+  else if (WEATHER.test(text)) weather(text);
+  else if (SUM.test(text) && !timer && !(/\b(ka|of)\b/.test(text.match(SUM)[0]) && !text.match(SUM)[4])) calculate(text.match(SUM));
+  else if (/joke|chutkula|chutkule/.test(text) && !aiKey()) say(JOKES[Math.floor(Math.random() * JOKES.length)]);
+  else if (/announce/.test(text)) announce();
+  else if (timer && /timer/.test(text)) {
+    setTimeout(() => { stopAll(); beep(4); say("आपका टाइमर पूरा हो गया"); },
+      timer[1] * (timer[2] === "second" ? 1000 : 60000));
+    log("Timer set: " + timer[1] + " " + timer[2]);
+    beep();
+  }
+  else if (/volume|awaaz/.test(text)) {
+    const down = /kam|down|low|dheem/.test(text);
+    unduck(down ? -20 : 20);
+    beep();
+  }
+  else if (/\b(stop|band|ruko)\b/.test(text)) { stopAll(); beep(); }
+  else if (/\b(next|agla)\b/.test(text)) {
+    if (source === "spotify") spRun(spControl("POST", "next"));
+    else { current = (current + 1) % (songs.length || 1); playLocal(); }
+  }
+  else if (/\b(chala|chalao|bajao|play)\b|spotify|gaana|music/.test(text)) {
+    let song = text.replace(/\b(spotify|par|pe|gaana|gana|gaane|song|music|chala|chalao|bajao|play|do|on)\b/g, " ");
+    if (room !== null) song = song.replace(/\b(kitchen|hall|haal|sab|jagah|mein|me)\b/g, " ");
+    song = song.replace(/\s+/g, " ").trim();
+    if (linked && (song || !songs.length)) { music.pause(); source = "spotify"; spRun(spPlay(song)); }
+    else playLocal();
+  }
+  else if (/time|samay/.test(text)) {
+    const now = new Date();
+    const hour = `${now.getHours() % 12 || 12} बजकर`, minute = `${now.getMinutes()} मिनट`;
+    say(`अभी समय है ${hour} ${minute}`, ["अभी समय है", hour, minute]);
+  }
+  else if (/date|tareekh/.test(text)) {
+    const now = new Date();
+    const months = "जनवरी फ़रवरी मार्च अप्रैल मई जून जुलाई अगस्त सितंबर अक्तूबर नवंबर दिसंबर".split(" ");
+    const day = `आज ${now.getDate()}`, month = `${months[now.getMonth()]} है`;
+    say(`${day} ${month}`, [day, month]);
+  }
+  else if (room !== null) beep();
+  else if (!text) {
+    // jawab ke baad 10 second tak bina "Sonu" bole command
+    say("Yes", undefined, () => {
+      awakeUntil = Date.now() + 10000;
+      $("orb").classList.add("awake");
+      setTimeout(() => { if (Date.now() > awakeUntil) $("orb").classList.remove("awake"); }, 10100);
+    });
+  }
+  else if (aiKey()) askAI(text);
+  else say("माफ़ कीजिए, समझ नहीं आया");
+}
+
+/* ---------- Sunna ---------- */
+function listen() {
+  if (on && !busy) { try { rec.start(); } catch (e) {} }
+}
+
+function showState() {
+  $("orb").classList.toggle("on", on);
+  $("orb").textContent = on ? "Listening" : "Start";
+  $("status").textContent = on ? 'Say "Sonu". Press the circle to stop.' : 'Press Start, then say "Sonu"';
+}
+
+$("orb").onclick = async () => {
+  if (!Recognition) return log("Voice control requires Google Chrome");
+  await setupAudio();
+  if (!rec) {
+    rec = new Recognition();
+    rec.lang = "en-IN";
+    rec.interimResults = true;
+    rec.maxAlternatives = 5;
+    rec.onresult = e => {
+      // dheemi awaaz mein "Sonu" doosre andaaze mein ho sakta hai
+      const text = Array.from(e.results, r => (Array.from(r).find(a => WAKE.test(a.transcript.toLowerCase())) || r[0]).transcript)
+        .join(" ").toLowerCase();
+      if (WAKE.test(text)) duck();
+      const quick = /time batao|band karo/.test(text) && (WAKE.test(text) || Date.now() < awakeUntil);
+      if (e.results[e.results.length - 1].isFinal) handle(text);
+      else if (quick) { rec.abort(); handle(text); }
+    };
+    rec.onerror = e => {
+      if (e.error === "not-allowed") { on = false; showState(); log("Please allow microphone access"); }
+      if (e.error === "network") log("Please check your internet connection");
+    };
+    rec.onend = () => setTimeout(listen, 100);
+  }
+  on = !on;
+  showState();
+  if (on) {
+    listen();
+    navigator.wakeLock?.request("screen").catch(() => {});
+  } else rec.abort();
+};
+
+async function command(text) {
+  await setupAudio();
+  handle("sonu " + text.toLowerCase().replace(WAKE, "").trim());
+}
+function typed() {
+  const text = $("cmd").value.trim();
+  if (text) command(text);
+  $("cmd").value = "";
+}
+$("send").onclick = typed;
+$("cmd").onkeydown = e => { if (e.key === "Enter") typed(); };
+document.querySelectorAll("[data-cmd]").forEach(b => b.onclick = () => command(b.dataset.cmd));
+document.querySelectorAll("[data-pan]").forEach(b => b.onclick = async () => { await setupAudio(); setRoom(Number(b.dataset.pan)); });
+$("files").onchange = e => { songs = [...e.target.files]; current = 0; source = "local"; log(songs.length + " songs selected"); };
+music.onended = () => { current = (current + 1) % songs.length; playLocal(); };
+
+function tick() {
+  const now = new Date();
+  $("clock").textContent = now.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+  $("date").textContent = now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
+}
+tick();
+setInterval(tick, 1000);
+
+function showSpotify() {
+  $("spotify").textContent = spGet("refresh") ? "Spotify connected" : "Connect Spotify";
+  $("spotify").classList.toggle("active", !!spGet("refresh"));
+}
+$("ai").onclick = () => {
+  const key = prompt("Paste your Google AI Studio API key (leave empty to remove it):");
+  if (key === null) return;
+  if (key.trim()) localStorage.setItem("ai_key", key.trim()); else localStorage.removeItem("ai_key");
+  showAI();
+};
+showAI();
+$("spotify").onclick = spLogin;
+showSpotify();
+
+const code = new URLSearchParams(location.search).get("code");
+if (code) {
+  history.replaceState(null, "", location.pathname);
+  spToken({ grant_type: "authorization_code", code, redirect_uri: REDIRECT, code_verifier: spGet("verifier") })
+    .then(() => { showSpotify(); log("Spotify connected"); })
+    .catch(e => log("Spotify error: " + e.message));
+}
+
+/* autostart-sonu */
+navigator.permissions?.query({ name: "microphone" }).then(p => {
+  if (p.state === "granted" && new AudioContext().state === "running" && !on) $("orb").onclick();
+});
+</script>
+</body>
+</html>
